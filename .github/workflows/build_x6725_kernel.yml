@@ -1,0 +1,151 @@
+name: Build X6725 GKI 5.15.194 Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Config profile to build & CRC-compare against baseline"
+        required: true
+        default: "compare_both"
+        type: choice
+        options:
+          - baseline
+          - kmi_safe
+          - full
+          - compare_both
+      lto:
+        description: "LTO mode (full matches stock phone kernel; thin is much faster)"
+        required: true
+        default: "thin"
+        type: choice
+        options:
+          - thin
+          - full
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl python3 build-essential bc bison flex libssl-dev libelf-dev lz4 cpio rsync unzip dwarves
+
+      - name: Fetch exact GKI 5.15.194 sources (minimal)
+        run: |
+          set -euo pipefail
+          mkdir -p src/build
+          git clone --depth=1 -b android13-5.15-2025-12 https://android.googlesource.com/kernel/common src/common
+          if git -C src/common fetch --depth=1 origin 21eff5745371; then
+            git -C src/common checkout 21eff5745371
+          else
+            echo "WARNING: Could not fetch exact commit 21eff5745371; staying on HEAD of android13-5.15-2025-12"
+          fi
+          git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/kernel/build src/build/kernel
+          for f in build.sh build_abi.sh build_utils.sh config.sh envsetup.sh _setup_env.sh abi static_analysis; do
+            ln -sf "kernel/$f" "src/build/$f"
+          done
+          ln -sf common src/.source_date_epoch_dir
+          git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/kernel/prebuilts/build-tools src/prebuilts/kernel-build-tools
+          git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/build-tools src/prebuilts/build-tools
+          git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 src/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8
+          git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 src/prebuilts/clang/host/linux-x86
+          echo "=== Source commit ==="
+          git -C src/common rev-parse HEAD
+          df -h
+
+      - name: Build baseline & selected profile(s) with KMI CRC diff
+        env:
+          PROFILE: ${{ inputs.profile }}
+          LTO_MODE: ${{ inputs.lto }}
+        run: |
+          set -euo pipefail
+          REPO_ROOT="$(pwd)"
+          ART="${REPO_ROOT}/out_artifacts"
+          mkdir -p "$ART"
+          cd src
+
+          build_one() {
+            local name="$1"
+            local frag="$2"
+            echo "========================================"
+            echo "=== BUILDING: ${name} (LTO=${LTO_MODE}) ==="
+            echo "========================================"
+            rm -rf "out_${name}"
+            cat > "build.config.x6725.${name}" <<EOF
+          . \${ROOT_DIR}/common/build.config.gki.aarch64
+          EOF
+            if [ -n "$frag" ]; then
+              cp "$frag" "${REPO_ROOT}/src/common/arch/arm64/configs/x6725_${name}.fragment"
+              cat >> "build.config.x6725.${name}" <<EOF
+          POST_DEFCONFIG_CMDS="apply_x6725_fragment"
+          apply_x6725_fragment() {
+            echo ">>> Applying fragment x6725_${name}.fragment"
+            (cd \${ROOT_DIR}/\${KERNEL_DIR} && \
+              \${ROOT_DIR}/\${KERNEL_DIR}/scripts/kconfig/merge_config.sh -m -r -O \${OUT_DIR} \${OUT_DIR}/.config arch/arm64/configs/x6725_${name}.fragment && \
+              make \${TOOL_ARGS} O=\${OUT_DIR} "\${MAKE_ARGS[@]}" olddefconfig)
+          }
+          EOF
+            else
+              rm -f "${REPO_ROOT}/src/common/arch/arm64/configs/x6725_${name}.fragment"
+            fi
+
+            OUT_DIR="${REPO_ROOT}/src/out_${name}" \
+            BUILD_CONFIG="build.config.x6725.${name}" \
+            LTO="${LTO_MODE}" \
+            SKIP_MRPROPER=1 \
+            build/build.sh
+
+            cp "out_${name}/dist/Image" "${ART}/Image_${name}"
+            cp "out_${name}/common/Module.symvers" "${ART}/Module.symvers_${name}"
+            cp "out_${name}/common/.config" "${ART}/config_${name}.txt"
+            cp "out_${name}/common/abi_symbollist.raw" "${ART}/abi_symbollist_${name}.raw" || true
+            sha256sum "${ART}/Image_${name}" > "${ART}/sha256_${name}.txt"
+            {
+              echo "=== ${name} banner ==="
+              strings "${ART}/Image_${name}" | grep -m 3 "^Linux version 5\.15\." || true
+              echo "=== ${name} key flags ==="
+              grep -E "^(# )?CONFIG_(LOCALVERSION|DEVTMPFS|DEVTMPFS_MOUNT|SYSVIPC|POSIX_MQUEUE|PID_NS|USER_NS|CGROUP_PIDS|CGROUP_DEVICE|FHANDLE|SQUASHFS|MACVLAN|PACKET_DIAG|NF_TABLES|NFT_NAT|NFT_MASQ|USB_SERIAL|BT_HCIBTUSB|USB_CONFIGFS_RNDIS|USB_NET_RNDIS_HOST|CFG80211|MODVERSIONS|TRIM_UNUSED_KSYMS|LTO_CLANG)(=| is not set)" "${ART}/config_${name}.txt" || true
+            } > "${ART}/summary_${name}.txt"
+            rm -rf "out_${name}"
+            df -h
+          }
+
+          # Focused Unisoc + Transsion vendor ABI list
+          cat common/android/abi_gki_aarch64_unisoc common/android/abi_gki_aarch64_transsion 2>/dev/null | sort -u > "${ART}/abi_unisoc_transsion.txt" || true
+
+          build_one "baseline" ""
+
+          if [ "$PROFILE" = "kmi_safe" ] || [ "$PROFILE" = "compare_both" ]; then
+            build_one "kmi_safe" "${REPO_ROOT}/configs/x6725_kali_kmi_safe.fragment"
+            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_kmi_safe" "${ART}/abi_symbollist_baseline.raw" | tee "${ART}/crc_diff_kmi_safe_all_abi.txt" || true
+            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_kmi_safe" "${ART}/abi_unisoc_transsion.txt" | tee "${ART}/crc_diff_kmi_safe_unisoc.txt" || true
+          fi
+
+          if [ "$PROFILE" = "full" ] || [ "$PROFILE" = "compare_both" ]; then
+            build_one "full" "${REPO_ROOT}/configs/x6725_kali_full.fragment"
+            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_full" "${ART}/abi_symbollist_baseline.raw" | tee "${ART}/crc_diff_full_all_abi.txt" || true
+            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_full" "${ART}/abi_unisoc_transsion.txt" | tee "${ART}/crc_diff_full_unisoc.txt" || true
+          fi
+
+          {
+            echo "# X6725 Kernel Build Summary"
+            echo "Commit: $(git -C common rev-parse HEAD)"
+            echo "Profile: ${PROFILE} | LTO: ${LTO_MODE}"
+            ls -lh "${ART}"
+          } > "${ART}/BUILD_INFO.txt"
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: x6725-kernel-5.15.194-${{ inputs.profile }}-${{ inputs.lto }}
+          path: out_artifacts/

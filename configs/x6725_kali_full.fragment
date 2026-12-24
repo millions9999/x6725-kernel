@@ -1,0 +1,39 @@
+# X6725 Standalone Linux / Full-Control Fragment (FULL profile)
+# Target: Infinix X6725 (UMS9230E/T7250) - 5.15.194-android13-8 (common-android13-5.15-2025-12)
+# IMPORTANT: CONFIG_CFG80211 is intentionally NOT touched so vendor
+# /vendor_dlkm/lib/modules/cfg80211.ko and sprd_wlan_combo.ko keep working.
+
+# Standalone Linux / systemd / udev / X11 / Wayland / Containers
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+CONFIG_SYSVIPC=y
+CONFIG_POSIX_MQUEUE=y
+CONFIG_PID_NS=y
+CONFIG_USER_NS=y
+CONFIG_CGROUP_PIDS=y
+CONFIG_CGROUP_DEVICE=y
+CONFIG_FHANDLE=y
+
+# Filesystems & live image support
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_XZ=y
+CONFIG_SQUASHFS_ZSTD=y
+
+# Networking / firewall / packet tools (built-in Wi-Fi untouched)
+CONFIG_MACVLAN=y
+CONFIG_PACKET_DIAG=y
+CONFIG_NF_TABLES=y
+CONFIG_NF_TABLES_INET=y
+CONFIG_NFT_NAT=y
+CONFIG_NFT_MASQ=y
+CONFIG_NFT_CT=y
+CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y
+
+# Extra USB / Serial / BT / RNDIS hardware control
+CONFIG_USB_SERIAL=y
+CONFIG_USB_SERIAL_FTDI_SIO=y
+CONFIG_USB_SERIAL_CP210X=y
+CONFIG_USB_SERIAL_CH341=y
+CONFIG_BT_HCIBTUSB=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_NET_RNDIS_HOST=y
