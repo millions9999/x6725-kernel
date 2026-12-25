@@ -1,0 +1,13 @@
+[Unit]
+Description=X6725 Standalone Hardware Bring-Up (Power, DRM, Touch, WCN Wi-Fi/BT)
+DefaultDependencies=no
+After=systemd-modules-load.service systemd-udevd.service local-fs.target
+Before=display-manager.service NetworkManager.service bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/x6725/x6725-hw-init.sh
+
+[Install]
+WantedBy=multi-user.target
