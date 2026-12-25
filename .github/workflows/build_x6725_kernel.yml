@@ -44,10 +44,10 @@ jobs:
           set -euo pipefail
           mkdir -p src/build
           git clone --depth=1 -b android13-5.15-2025-12 https://android.googlesource.com/kernel/common src/common
-          if git -C src/common fetch --depth=1 origin 21eff5745371; then
-            git -C src/common checkout 21eff5745371
+          if git -C src/common fetch --depth=1 origin 21eff57453710bec66a26cbab146d7135cef6136; then
+            git -C src/common checkout 21eff57453710bec66a26cbab146d7135cef6136
           else
-            echo "WARNING: Could not fetch exact commit 21eff5745371; staying on HEAD of android13-5.15-2025-12"
+            echo "WARNING: Could not fetch exact commit 21eff57453710bec66a26cbab146d7135cef6136; staying on HEAD of android13-5.15-2025-12"
           fi
           git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/kernel/build src/build/kernel
           for f in build.sh build_abi.sh build_utils.sh config.sh envsetup.sh _setup_env.sh abi static_analysis; do
@@ -80,12 +80,12 @@ jobs:
             echo "=== BUILDING: ${name} (LTO=${LTO_MODE}) ==="
             echo "========================================"
             rm -rf "out_${name}"
-            cat > "build.config.x6725.${name}" <<EOF
+            cat > "common/build.config.x6725.${name}" <<EOF
           . \${ROOT_DIR}/common/build.config.gki.aarch64
           EOF
             if [ -n "$frag" ]; then
               cp "$frag" "${REPO_ROOT}/src/common/arch/arm64/configs/x6725_${name}.fragment"
-              cat >> "build.config.x6725.${name}" <<EOF
+              cat >> "common/build.config.x6725.${name}" <<EOF
           POST_DEFCONFIG_CMDS="apply_x6725_fragment"
           apply_x6725_fragment() {
             echo ">>> Applying fragment x6725_${name}.fragment"
@@ -98,8 +98,9 @@ jobs:
               rm -f "${REPO_ROOT}/src/common/arch/arm64/configs/x6725_${name}.fragment"
             fi
 
+            KERNEL_DIR="common" \
             OUT_DIR="${REPO_ROOT}/src/out_${name}" \
-            BUILD_CONFIG="build.config.x6725.${name}" \
+            BUILD_CONFIG="common/build.config.x6725.${name}" \
             LTO="${LTO_MODE}" \
             SKIP_MRPROPER=1 \
             build/build.sh
