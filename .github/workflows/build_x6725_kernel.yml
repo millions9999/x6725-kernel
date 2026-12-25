@@ -59,6 +59,7 @@ jobs:
           git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 src/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8
           git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 src/prebuilts/clang/host/linux-x86
           git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/toolchain/prebuilts/ndk/r23 src/prebuilts/ndk-r23
+          git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/system/tools/mkbootimg src/tools/mkbootimg
           echo "=== Source commit ==="
           git -C src/common rev-parse HEAD
           df -h
@@ -83,6 +84,7 @@ jobs:
             rm -rf "out_${name}"
             cat > "common/build.config.x6725.${name}" <<EOF
           . \${ROOT_DIR}/common/build.config.gki.aarch64
+          BUILD_GKI_ARTIFACTS=""
           EOF
             if [ -n "$frag" ]; then
               cp "$frag" "${REPO_ROOT}/src/common/arch/arm64/configs/x6725_${name}.fragment"
