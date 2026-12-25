@@ -58,6 +58,7 @@ jobs:
           git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/build-tools src/prebuilts/build-tools
           git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 src/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8
           git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 src/prebuilts/clang/host/linux-x86
+          git clone --depth=1 -b master-kernel-build-2022 https://android.googlesource.com/toolchain/prebuilts/ndk/r23 src/prebuilts/ndk-r23
           echo "=== Source commit ==="
           git -C src/common rev-parse HEAD
           df -h
