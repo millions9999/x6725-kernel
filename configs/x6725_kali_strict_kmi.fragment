@@ -1,0 +1,27 @@
+# X6725 STRICT-KMI Fragment (targets 1,736 / 1,736 exact vendor .ko CRC match!)
+# Target: Infinix X6725 (UMS9230E/T7250) - 5.15.194-android13-8 (21eff5745371)
+# Removed options proven to shift struct nsproxy / struct net CRCs:
+#   - CONFIG_SYSVIPC / PID_NS / USER_NS / CGROUP_PIDS / CGROUP_DEVICE
+#   - CONFIG_POSIX_MQUEUE (auto-selects CONFIG_IPC_NS -> breaks struct nsproxy)
+#   - CONFIG_NF_TABLES / NFT_* (changes struct net layout)
+#   - CONFIG_CFG80211 stays OFF (keeps built-in cfg80211.ko + Wi-Fi intact)
+# Note: iptables legacy (IP_NF_NAT, NETFILTER, TUN, VETH, BRIDGE) is already =y.
+
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+CONFIG_FHANDLE=y
+
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_XZ=y
+CONFIG_SQUASHFS_ZSTD=y
+
+CONFIG_MACVLAN=y
+CONFIG_PACKET_DIAG=y
+
+CONFIG_USB_SERIAL=y
+CONFIG_USB_SERIAL_FTDI_SIO=y
+CONFIG_USB_SERIAL_CP210X=y
+CONFIG_USB_SERIAL_CH341=y
+CONFIG_BT_HCIBTUSB=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_NET_RNDIS_HOST=y

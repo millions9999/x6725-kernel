@@ -12,6 +12,7 @@ on:
           - baseline
           - kmi_safe
           - full
+          - strict_kmi_only
           - compare_both
       lto:
         description: "LTO mode (full matches stock phone kernel; thin is much faster)"
@@ -126,18 +127,22 @@ jobs:
           # Focused Unisoc + Transsion vendor ABI list
           cat common/android/abi_gki_aarch64_unisoc common/android/abi_gki_aarch64_transsion 2>/dev/null | sort -u > "${ART}/abi_unisoc_transsion.txt" || true
 
-          build_one "baseline" ""
+          if [ "$PROFILE" = "strict_kmi_only" ]; then
+            build_one "strict_kmi" "${REPO_ROOT}/configs/x6725_kali_strict_kmi.fragment"
+          else
+            build_one "baseline" ""
 
-          if [ "$PROFILE" = "kmi_safe" ] || [ "$PROFILE" = "compare_both" ]; then
-            build_one "kmi_safe" "${REPO_ROOT}/configs/x6725_kali_kmi_safe.fragment"
-            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_kmi_safe" "${ART}/abi_symbollist_baseline.raw" | tee "${ART}/crc_diff_kmi_safe_all_abi.txt" || true
-            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_kmi_safe" "${ART}/abi_unisoc_transsion.txt" | tee "${ART}/crc_diff_kmi_safe_unisoc.txt" || true
-          fi
+            if [ "$PROFILE" = "kmi_safe" ] || [ "$PROFILE" = "compare_both" ]; then
+              build_one "kmi_safe" "${REPO_ROOT}/configs/x6725_kali_kmi_safe.fragment"
+              python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_kmi_safe" "${ART}/abi_symbollist_baseline.raw" | tee "${ART}/crc_diff_kmi_safe_all_abi.txt" || true
+              python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_kmi_safe" "${ART}/abi_unisoc_transsion.txt" | tee "${ART}/crc_diff_kmi_safe_unisoc.txt" || true
+            fi
 
-          if [ "$PROFILE" = "full" ] || [ "$PROFILE" = "compare_both" ]; then
-            build_one "full" "${REPO_ROOT}/configs/x6725_kali_full.fragment"
-            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_full" "${ART}/abi_symbollist_baseline.raw" | tee "${ART}/crc_diff_full_all_abi.txt" || true
-            python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_full" "${ART}/abi_unisoc_transsion.txt" | tee "${ART}/crc_diff_full_unisoc.txt" || true
+            if [ "$PROFILE" = "full" ] || [ "$PROFILE" = "compare_both" ]; then
+              build_one "full" "${REPO_ROOT}/configs/x6725_kali_full.fragment"
+              python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_full" "${ART}/abi_symbollist_baseline.raw" | tee "${ART}/crc_diff_full_all_abi.txt" || true
+              python3 "${REPO_ROOT}/scripts/crc_diff.py" "${ART}/Module.symvers_baseline" "${ART}/Module.symvers_full" "${ART}/abi_unisoc_transsion.txt" | tee "${ART}/crc_diff_full_unisoc.txt" || true
+            fi
           fi
 
           {
